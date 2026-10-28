@@ -43,3 +43,84 @@ describe("textarea composer helpers", () => {
     ).toBe(false);
   });
 });
+
+test("browser resize requests share one layout read and cancel on disposal", async () => {
+  const originalRequest = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "requestAnimationFrame",
+  );
+  const originalCancel = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "cancelAnimationFrame",
+  );
+  const callbacks = new Map<number, FrameRequestCallback>();
+  let nextId = 0;
+  let reads = 0;
+  let contentHeight = 180;
+  Object.defineProperty(globalThis, "requestAnimationFrame", {
+    configurable: true,
+    value: (callback: FrameRequestCallback) => {
+      callbacks.set(++nextId, callback);
+      return nextId;
+    },
+  });
+  Object.defineProperty(globalThis, "cancelAnimationFrame", {
+    configurable: true,
+    value: (id: number) => {
+      callbacks.delete(id);
+    },
+  });
+  const scope = effectScope();
+  try {
+    const field = {
+      get scrollHeight() {
+        reads++;
+        return contentHeight;
+      },
+      style: { height: "", overflowY: "" },
+    } as unknown as HTMLTextAreaElement;
+    const composer = scope.run(() =>
+      useAutoGrowTextarea(ref(field), { maxHeight: 144 }),
+    )!;
+    composer.resize();
+    composer.resize();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callbacks.size).toBe(1);
+    expect(reads).toBe(0);
+    const paint = () => {
+      const pending = [...callbacks.values()];
+      callbacks.clear();
+      for (const callback of pending) callback(0);
+    };
+    paint();
+    expect(reads).toBe(1);
+    expect(field.style.height).toBe("144px");
+    expect(field.style.overflowY).toBe("auto");
+    contentHeight = 80;
+    composer.resize();
+    composer.resize();
+    paint();
+    expect(reads).toBe(2);
+    expect(field.style.height).toBe("80px");
+    expect(field.style.overflowY).toBe("hidden");
+    composer.resize();
+    scope.stop();
+    expect(callbacks.size).toBe(0);
+    composer.resize();
+    expect(callbacks.size).toBe(0);
+    expect(reads).toBe(2);
+  } finally {
+    scope.stop();
+    if (originalRequest)
+      Object.defineProperty(
+        globalThis,
+        "requestAnimationFrame",
+        originalRequest,
+      );
+    else Reflect.deleteProperty(globalThis, "requestAnimationFrame");
+    if (originalCancel)
+      Object.defineProperty(globalThis, "cancelAnimationFrame", originalCancel);
+    else Reflect.deleteProperty(globalThis, "cancelAnimationFrame");
+  }
+});

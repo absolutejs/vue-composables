@@ -1,5 +1,16 @@
 {
 	"contract": 1,
 	"name": "@absolutejs/vue-composables",
-	"releases": []
+	"releases": [
+		{
+			"changes": [
+				{
+					"kind": "fixed",
+					"summary": "Coalesce textarea resizing before paint and read content height once"
+				}
+			],
+			"date": "2026-10-28",
+			"version": "0.4.1"
+		}
+	]
 }

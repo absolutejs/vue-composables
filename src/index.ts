@@ -142,20 +142,42 @@ export type AutoGrowTextareaOptions = {
  * Keep a textarea sized to its content until a bounded maximum, then switch to
  * internal scrolling. The target and maximum may both be reactive, making this
  * safe for responsive chat composers without mismatched CSS/JS caps.
+ * In browsers, resize requests coalesce into the next animation frame; queued
+ * work is cancelled when the owning Vue scope is disposed.
  */
 export const useAutoGrowTextarea = (
   target: MaybeRefOrGetter<HTMLTextAreaElement | null | undefined>,
   options: AutoGrowTextareaOptions = {},
 ) => {
-  const resize = () => {
+  let frame: number | null = null;
+  let disposed = false;
+  const measure = () => {
+    frame = null;
+    if (disposed) return;
     const field = toValue(target);
     if (!field) return;
     const configuredMax = toValue(options.maxHeight ?? 168);
     const maxHeight = positiveInteger(configuredMax, 168);
     field.style.height = "auto";
-    field.style.height = `${Math.min(field.scrollHeight, maxHeight)}px`;
-    field.style.overflowY = field.scrollHeight > maxHeight ? "auto" : "hidden";
+    const contentHeight = field.scrollHeight;
+    field.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+    field.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
   };
+  // Input events and reactive value updates may both request a resize. Measure
+  // once before paint rather than forcing layout twice during the same edit.
+  const resize = () => {
+    if (disposed || frame !== null) return;
+    if (typeof requestAnimationFrame === "undefined") {
+      measure();
+      return;
+    }
+    frame = requestAnimationFrame(measure);
+  };
+  onScopeDispose(() => {
+    disposed = true;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  });
 
   watch(
     [() => toValue(target), () => toValue(options.maxHeight ?? 168)],
@@ -305,18 +327,13 @@ export const useOffsetPagination = (options: OffsetPaginationOptions) => {
   const offset = computed(() => page.value * pageSize.value);
   const canPrevious = computed(() => page.value > 0);
   const canNext = computed(() => page.value + 1 < pageCount.value);
-  const rangeStart = computed(() =>
-    total.value === 0 ? 0 : offset.value + 1,
-  );
+  const rangeStart = computed(() => (total.value === 0 ? 0 : offset.value + 1));
   const rangeEnd = (rowCount: MaybeRefOrGetter<number>) =>
     computed(() =>
       Math.min(offset.value + Math.max(0, toValue(rowCount)), total.value),
     );
   const setPage = (next: number) => {
-    page.value = Math.max(
-      0,
-      Math.min(Math.floor(next), pageCount.value - 1),
-    );
+    page.value = Math.max(0, Math.min(Math.floor(next), pageCount.value - 1));
   };
   const reset = () => setPage(0);
   const next = () => {
