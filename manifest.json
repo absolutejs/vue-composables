@@ -1,0 +1,31 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/vue-composables",
+    "category": "ui",
+    "tagline": "Manage hydration and debounced actions in Vue",
+    "description": "A few small, broadly-useful Vue composables for AbsoluteJS apps: useHydrated (SSR hydration gate), isBrowser, useDebouncedAction, and runAsyncAction (try/catch/loading/notify wrapper with an injectable notifier). Vue is a peer dependency.",
+    "docsUrl": "https://github.com/absolutejs/vue-composables"
+  },
+  "discovery": {
+    "intents": ["manage hydration and debounced actions in Vue"],
+    "keywords": ["ui", "vue", "composables"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/vue-composables in application code."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "vue",
+        "range": ">=3.3"
+      }
+    ]
+  }
+}

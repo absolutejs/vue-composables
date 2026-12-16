@@ -21,7 +21,10 @@
     "CHANGELOG.md",
     "README.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts"
   ],
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts --outdir dist --sourcemap --external vue && tsc --emitDeclarationOnly --project tsconfig.json",
@@ -31,7 +34,7 @@
     "prepublishOnly": "bun run check:package"
   },
   "types": "./dist/index.d.ts",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "peerDependencies": {
     "vue": ">=3.3"
   },
@@ -39,5 +42,21 @@
     "@absolutejs/changelog": "^0.6.0",
     "typescript": "^6.0.3",
     "vue": "^3.5.38"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": "./*",
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json"
+  },
+  "absolutejs": {
+    "manifestContract": 2
   }
 }
